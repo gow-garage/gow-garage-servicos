@@ -14,7 +14,7 @@ metadata:
     app.kubernetes.io/name: api
     app.kubernetes.io/part-of: gow-garage
 spec:
-  replicas: 3                      # GG2-13: teste de escala pelo Git (voltar para 2)
+  replicas: 2                      # 2 workers -> 1 réplica em cada
   revisionHistoryLimit: 5
   strategy:
     type: RollingUpdate
