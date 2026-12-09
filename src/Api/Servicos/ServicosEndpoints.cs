@@ -36,6 +36,7 @@ public static class ServicosEndpoints
     public static RouteGroupBuilder MapServicos(this WebApplication app)
     {
         var servicos = app.MapGroup("/api/servicos").WithTags("Serviços");
+        servicos.MapCategorias();                       // GET /api/servicos/categorias (GG2-08)
 
         servicos.MapGet("/", Listar).WithSummary("Listar serviços (só ativos por padrão)");
         // {id:int}: /api/servicos/categorias não é confundido com um id
