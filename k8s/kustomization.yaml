@@ -7,9 +7,9 @@ namespace: servicos
 
 resources:
   - ingress.yaml        # PLATAFORMA — não alterar
-  # TODO (grupo): escrevam os manifestos e descomentem (gabarito em exemplos/):
-  # - deployment.yaml
-  # - service.yaml
+  - deployment.yaml     # 2 réplicas, uma por worker
+  - service.yaml        # gow-garage-servicos-api :80 -> pods :8080
+  - pdb.yaml            # mínimo de 1 pod em interrupções planejadas
 
 # Imagem da aplicação. No Deployment usem exatamente:  image: app
 # O GitHub Actions troca o newTag a cada build (GitOps) — NÃO editar à mão.
