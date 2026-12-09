@@ -1,0 +1,110 @@
+# =============================================================================
+# Deployment do módulo servicos (grupo 2).
+# Objetivo: o módulo nunca fica fora do ar — nem num deploy, nem quando um worker cai.
+#   - 2 réplicas, uma em cada worker (topologySpreadConstraints obrigatório)
+#   - rolling update sem perder réplica: sobe a nova antes de derrubar a antiga
+#   - sai de um nó que caiu em 30 s (padrão do Kubernetes: 5 min)
+#   - desligamento limpo: o pod sai do Service antes de parar de responder
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gow-garage-servicos-api
+  labels:
+    app.kubernetes.io/name: api
+    app.kubernetes.io/part-of: gow-garage
+spec:
+  replicas: 2                      # 2 workers -> 1 réplica em cada
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1                  # cria 1 pod novo antes...
+      maxUnavailable: 0            # ...e nunca fica com menos de 2 prontos
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: api              # o Service procura por esta label
+        app.kubernetes.io/part-of: gow-garage    # o Prometheus coleta /metrics por esta label
+    spec:
+      # Uma réplica por worker. DoNotSchedule = regra, não preferência.
+      # nodeTaintsPolicy: Honor -> nó com taint (control plane, worker caído) sai da conta.
+      # matchLabelKeys: pod-template-hash -> no rolling update conta só os pods da mesma versão.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
+          matchLabelKeys: [pod-template-hash]
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: api
+      # Worker caiu: tira os pods dele em 30 s (padrão: 300 s)
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: api
+          image: app                 # o kustomize troca pela imagem do GHCR (k8s/kustomization.yaml)
+          ports:
+            - name: http             # nome usado pelo PodMonitor (métricas) e pelo Service
+              containerPort: 8080
+          # Jwt__*, Servicos__*, Modulo -> ConfigMap da plataforma
+          envFrom:
+            - configMapRef:
+                name: plataforma
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: Production
+            # Banco: Secret criado pela plataforma (CloudNativePG). DB_* ANTES da connection string.
+            - name: DB_HOST
+              valueFrom: { secretKeyRef: { name: gow-garage-servicos-db-app, key: host } }
+            - name: DB_PORT
+              valueFrom: { secretKeyRef: { name: gow-garage-servicos-db-app, key: port } }
+            - name: DB_NAME
+              valueFrom: { secretKeyRef: { name: gow-garage-servicos-db-app, key: dbname } }
+            - name: DB_USER
+              valueFrom: { secretKeyRef: { name: gow-garage-servicos-db-app, key: user } }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: gow-garage-servicos-db-app, key: password } }
+            - name: ConnectionStrings__Default
+              value: "Host=$(DB_HOST);Port=$(DB_PORT);Database=$(DB_NAME);Username=$(DB_USER);Password=$(DB_PASSWORD)"
+          readinessProbe:            # só recebe tráfego quando responder
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:             # reinicia se travar
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          # Desligamento limpo: espera 5 s para o pod sair do Service/Traefik antes do SIGTERM.
+          # Sem isso, no rolling update algumas requisições caem num pod que já está parando.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          # requests = o que o scheduler reserva; limits.memory = teto (acima disso, OOMKilled).
+          # Sem limite de CPU de propósito: evita throttling; a quota só exige requests de CPU.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 256Mi

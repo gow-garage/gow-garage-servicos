@@ -1,0 +1,17 @@
+# =============================================================================
+# Pelo menos 1 pod do módulo fica de pé em interrupções PLANEJADAS
+# (ex.: kubectl drain de um worker para manutenção). Não protege contra o nó
+# cair de repente — para isso servem as 2 réplicas em workers diferentes.
+# =============================================================================
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: gow-garage-servicos-api
+  labels:
+    app.kubernetes.io/name: api
+    app.kubernetes.io/part-of: gow-garage
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: api
