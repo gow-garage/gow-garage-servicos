@@ -38,6 +38,8 @@ public static class ServicosEndpoints
         var servicos = app.MapGroup("/api/servicos").WithTags("Serviços");
 
         servicos.MapGet("/", Listar).WithSummary("Listar serviços (só ativos por padrão)");
+        // {id:int}: /api/servicos/categorias não é confundido com um id
+        servicos.MapGet("/{id:int}", Detalhar).WithSummary("Detalhar serviço (inclusive inativo)");
 
         return servicos;
     }
@@ -77,4 +79,18 @@ public static class ServicosEndpoints
 
         return Results.Ok(new Pagina<Servico>(itens.AsList(), pagina, tamanho, total));
     }
+
+    // GET /api/servicos/{id} (GG2-07)
+    // Devolve mesmo se estiver inativo: um orçamento antigo ainda pode apontar para ele.
+    private static async Task<IResult> Detalhar(int id, NpgsqlDataSource db)
+    {
+        await using var conexao = await db.OpenConnectionAsync();
+        var servico = await conexao.QuerySingleOrDefaultAsync<Servico>(
+            $"select {Colunas} from servicos where id = @id", new { id });
+
+        return servico is null ? NaoEncontrado(id) : Results.Ok(servico);
+    }
+
+    private static IResult NaoEncontrado(int id) =>
+        Results.Problem(title: "Serviço não encontrado", detail: $"Serviço {id} não existe.", statusCode: 404);
 }
