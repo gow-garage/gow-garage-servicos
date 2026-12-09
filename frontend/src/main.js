@@ -45,11 +45,22 @@ function duracao(min) {
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`
 const mensagem = (erro) => [erro.message, erro.dados?.detail].filter(Boolean).join(' — ')
 
-/** Destaca o termo buscado (mesma regra do ilike da API: ignora maiúscula, não ignora acento). */
+/** Tira acento e maiúscula letra por letra: o resultado tem o mesmo tamanho do texto. */
+const semAcento = (s) => s.split('').map((c) => c.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()).join('')
+
+/** Destaca o termo buscado com a regra da API (#31): ignora maiúscula e acento ("Diagno" marca "Diagnó"). */
 function comDestaque(texto, termo) {
-  if (!termo) return [texto]
-  const partes = texto.split(new RegExp(`(${termo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'i'))
-  return partes.map((p, i) => (i % 2 ? el('mark', { textContent: p }) : p))
+  const t = semAcento(termo.trim())
+  const base = semAcento(texto)
+  if (!t || base.length !== texto.length) return [texto]
+  const partes = []
+  let de = 0
+  for (let i = base.indexOf(t); i !== -1; i = base.indexOf(t, i + t.length)) {
+    partes.push(texto.slice(de, i), el('mark', { textContent: texto.slice(i, i + t.length) }))
+    de = i + t.length
+  }
+  partes.push(texto.slice(de))
+  return partes.filter((p) => p !== '')
 }
 
 function toast(texto, tipo = 'ok') {
@@ -206,7 +217,7 @@ function blocoVazio() {
   return el('div', { className: 'sv-vazio' },
     el('h2', { textContent: filtrando ? 'Nenhum serviço encontrado' : 'O catálogo está vazio' }),
     el('p', { textContent: filtrando
-      ? 'Confira a grafia (a busca diferencia acentos) ou limpe os filtros.'
+      ? 'Confira a grafia ou limpe os filtros.'
       : podeEditar ? 'Cadastre o primeiro serviço da oficina.' : 'Ainda não há serviços cadastrados.' }),
     filtrando
       ? el('button', { type: 'button', className: 'gg-btn gg-btn-secundario', textContent: 'Limpar filtros', onclick: limparFiltros })

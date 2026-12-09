@@ -24,8 +24,8 @@ const servicos = [
 
 let proximoId = 61
 const espera = () => new Promise((r) => setTimeout(r, 250)) // parece rede
-// Igual ao ilike da API (PR #21): ignora maiúscula, mas NÃO ignora acento ("eletrico" não acha "elétrico")
-const minusculo = (s) => (s ?? '').toLowerCase()
+// Igual à busca da API (#31): ignora maiúscula e acento ("eletrico" acha "elétrico")
+const minusculo = (s) => (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const copia = (s) => ({ ...s })
 
 const naoEncontrado = (id) =>
