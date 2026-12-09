@@ -10,6 +10,7 @@
 // =============================================================================
 using Api.Exemplo;
 using Api.Plataforma;
+using Api.Servicos;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddPlataformaGowGarage();
@@ -20,7 +21,8 @@ builder.AddPlataformaGowGarage();
 var app = builder.Build();
 app.UsePlataformaGowGarage();
 
-// Endpoints do módulo (troquem o exemplo pelos de vocês)
+// Endpoints do módulo. O Exemplo fica: os outros grupos testam integração por ele.
 app.MapExemplo();
+app.MapServicos();
 
 app.Run();
