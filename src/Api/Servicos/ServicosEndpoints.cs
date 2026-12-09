@@ -38,6 +38,10 @@ public static class ServicosEndpoints
 {
     private const string Colunas = "id, nome, descricao, categoria, tempo_estimado_min, valor, ativo";
 
+    // Busca sem acento (#31): cada letra de Acentuadas vira a da mesma posição em SemAcento.
+    private const string Acentuadas = "ÁÀÂÃÄáàâãäÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÕÖóòôõöÚÙÛÜúùûüÇçÑñ";
+    private const string SemAcento  = "AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn";
+
     public static RouteGroupBuilder MapServicos(this WebApplication app)
     {
         var servicos = app.MapGroup("/api/servicos").WithTags("Serviços");
@@ -55,7 +59,8 @@ public static class ServicosEndpoints
 
     // GET /api/servicos?categoria=&busca=&todos=false&pagina=1&tamanho=20 (GG2-06)
     // Rota que o grupo 3 consome: o formato segue CONTRATO-ORCAMENTOS.md.
-    // busca: no nome, na descrição e na categoria, sem diferenciar maiúsculas (contrato).
+    // busca: no nome, na descrição e na categoria, sem diferenciar maiúsculas (contrato)
+    // nem acentos (#31): "Diagno" acha "Diagnóstico", "ÓLEO" acha "óleo".
     private static async Task<IResult> Listar(NpgsqlDataSource db,
         string? categoria, string? busca, bool todos = false, int pagina = 1, int tamanho = 20)
     {
@@ -72,13 +77,17 @@ public static class ServicosEndpoints
             tamanho,
             pular = (pagina - 1) * tamanho,
         };
-        const string where = """
+        // translate() tira o acento dos dois lados (texto e termo) e o ilike ignora a maiúscula.
+        // Sem a extensão unaccent e sem depender do locale do banco (no "C" o ilike só
+        // iguala maiúsculas ASCII; por isso as acentuadas maiúsculas também estão na lista).
+        const string termo = $"translate(@busca, '{Acentuadas}', '{SemAcento}')";
+        const string where = $"""
             where (@todos or ativo)
               and (cast(@categoria as text) is null or categoria = @categoria)
               and (cast(@busca as text) is null
-                   or nome ilike '%' || @busca || '%'
-                   or descricao ilike '%' || @busca || '%'
-                   or categoria ilike '%' || @busca || '%')
+                   or translate(nome, '{Acentuadas}', '{SemAcento}') ilike '%' || {termo} || '%'
+                   or translate(descricao, '{Acentuadas}', '{SemAcento}') ilike '%' || {termo} || '%'
+                   or translate(categoria, '{Acentuadas}', '{SemAcento}') ilike '%' || {termo} || '%')
             """;
 
         await using var conexao = await db.OpenConnectionAsync();
