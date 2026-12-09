@@ -6,6 +6,8 @@
 // Os endpoints entram no grupo "servicos" de MapServicos(): não precisa mexer no Program.cs.
 // =============================================================================
 using System.Text.Json.Serialization;
+using Dapper;
+using Npgsql;
 
 namespace Api.Servicos;
 
@@ -29,10 +31,50 @@ public record Pagina<T>(
 
 public static class ServicosEndpoints
 {
+    private const string Colunas = "id, nome, descricao, categoria, tempo_estimado_min, valor, ativo";
+
     public static RouteGroupBuilder MapServicos(this WebApplication app)
     {
         var servicos = app.MapGroup("/api/servicos").WithTags("Serviços");
 
+        servicos.MapGet("/", Listar).WithSummary("Listar serviços (só ativos por padrão)");
+
         return servicos;
+    }
+
+    // GET /api/servicos?categoria=&busca=&todos=false&pagina=1&tamanho=20 (GG2-06)
+    // Rota que o grupo 3 consome: o formato segue CONTRATO-ORCAMENTOS.md.
+    // busca: no nome, na descrição e na categoria, sem diferenciar maiúsculas (contrato).
+    private static async Task<IResult> Listar(NpgsqlDataSource db,
+        string? categoria, string? busca, bool todos = false, int pagina = 1, int tamanho = 20)
+    {
+        var erros = new Dictionary<string, string[]>();
+        if (pagina < 1) erros["pagina"] = ["deve ser 1 ou maior"];
+        if (tamanho is < 1 or > 100) erros["tamanho"] = ["deve estar entre 1 e 100"];
+        if (erros.Count > 0) return Results.ValidationProblem(erros);
+
+        var filtro = new
+        {
+            todos,
+            categoria = string.IsNullOrWhiteSpace(categoria) ? null : categoria.Trim(),
+            busca = string.IsNullOrWhiteSpace(busca) ? null : busca.Trim(),
+            tamanho,
+            pular = (pagina - 1) * tamanho,
+        };
+        const string where = """
+            where (@todos or ativo)
+              and (cast(@categoria as text) is null or categoria = @categoria)
+              and (cast(@busca as text) is null
+                   or nome ilike '%' || @busca || '%'
+                   or descricao ilike '%' || @busca || '%'
+                   or categoria ilike '%' || @busca || '%')
+            """;
+
+        await using var conexao = await db.OpenConnectionAsync();
+        var itens = await conexao.QueryAsync<Servico>(
+            $"select {Colunas} from servicos {where} order by nome, id limit @tamanho offset @pular", filtro);
+        var total = await conexao.ExecuteScalarAsync<int>($"select count(*) from servicos {where}", filtro);
+
+        return Results.Ok(new Pagina<Servico>(itens.AsList(), pagina, tamanho, total));
     }
 }
