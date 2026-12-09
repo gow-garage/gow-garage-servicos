@@ -16,4 +16,4 @@ resources:
 images:
   - name: app
     newName: ghcr.io/gow-garage/gow-garage-servicos
-    newTag: 2c4849de4206dcdef1ca8349f5b4fb424be5f57f
+    newTag: f4ab0e3c99c2f10a99e8d265cee90f355eebb4d4
