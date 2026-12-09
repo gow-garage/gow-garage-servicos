@@ -17,6 +17,7 @@ on:
     paths-ignore:
       - "k8s/**"
       - "exemplos/**"
+      - ".claude/**"
       - "**.md"
   workflow_dispatch:
 
