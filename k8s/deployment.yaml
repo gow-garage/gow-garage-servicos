@@ -83,7 +83,7 @@ spec:
               value: "Host=$(DB_HOST);Port=$(DB_PORT);Database=$(DB_NAME);Username=$(DB_USER);Password=$(DB_PASSWORD)"
           readinessProbe:            # só recebe tráfego quando responder
             httpGet:
-              path: /healthz-quebrado   # GG2-13: QUEBRADO DE PROPÓSITO, reverter
+              path: /healthz
               port: http
             periodSeconds: 5
             failureThreshold: 3
