@@ -8,3 +8,5 @@ obj/
 .idea/
 # token de dev gerado por scripts/gerar-token-dev.sh
 *.local
+# configurações pessoais do Claude Code (as do time ficam em .claude/settings.json)
+.claude/settings.local.json
