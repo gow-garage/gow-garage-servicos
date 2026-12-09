@@ -47,6 +47,7 @@ public static class ServicosEndpoints
         servicos.MapGet("/{id:int}", Detalhar).WithSummary("Detalhar serviço (inclusive inativo)");
         servicos.MapPost("/", Criar).SoQuemGrava().WithSummary("Cadastrar serviço");
         servicos.MapPut("/{id:int}", Editar).SoQuemGrava().WithSummary("Editar serviço");
+        servicos.MapPost("/{id:int}/desativar", Desativar).SoQuemGrava().WithSummary("Desativar serviço (sai da lista e do orçamento)");
 
         return servicos;
     }
@@ -135,6 +136,21 @@ public static class ServicosEndpoints
         if (servico is null) return NaoEncontrado(id);
 
         log.LogInformation("Serviço {ServicoId} atualizado por {Login}", servico.Id, usuario.Identity?.Name);
+        return Results.Ok(servico);
+    }
+
+    // POST /api/servicos/{id}/desativar (GG2-10): ativo = false, sem apagar.
+    // Desativar de novo também é 200. Some da lista padrão (e do orçamento do grupo 3),
+    // mas continua em GET /api/servicos/{id} e com todos=true.
+    private static async Task<IResult> Desativar(int id, NpgsqlDataSource db,
+        ClaimsPrincipal usuario, ILogger<Program> log)
+    {
+        await using var conexao = await db.OpenConnectionAsync();
+        var servico = await conexao.QuerySingleOrDefaultAsync<Servico>(
+            $"update servicos set ativo = false where id = @id returning {Colunas}", new { id });
+        if (servico is null) return NaoEncontrado(id);
+
+        log.LogInformation("Serviço {ServicoId} desativado por {Login}", servico.Id, usuario.Identity?.Name);
         return Results.Ok(servico);
     }
 
