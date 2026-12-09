@@ -7,7 +7,8 @@ export default defineConfig({
     port: 5173,
     // npm run dev: /api/... vai para a API local (docker compose up ou dotnet run)
     proxy: {
-      '/api': 'http://localhost:8080',
+      // API em outra porta (8080 ocupada)?  API_LOCAL=http://localhost:18080 npm run dev
+      '/api': process.env.API_LOCAL ?? 'http://localhost:8080',
     },
   },
 })

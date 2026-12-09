@@ -8,61 +8,104 @@
   <body>
     <!-- O shell (cabeçalho, menu, usuário, sair) vem da lib gow-garage-ui. -->
     <gow-garage-shell modulo="servicos">
-      <h1 class="gg-titulo">Serviços</h1>
-      <p class="gg-subtitulo">Catálogo de mão de obra: tempo estimado e valor.</p>
+      <header class="sv-topo">
+        <div>
+          <h1 class="gg-titulo">Serviços <span id="so-leitura" class="gg-badge" hidden>somente leitura</span></h1>
+          <p class="sv-lead">Tabela de mão de obra da oficina: tempo estimado e valor de cada serviço.</p>
+        </div>
+        <button id="btn-novo" type="button" class="gg-btn gg-btn-primario" hidden>Novo serviço</button>
+      </header>
 
-      <div id="aviso"></div>
-
-      <!-- GG2-12: cadastro e edição (aberto por "Novo serviço" ou "Editar") -->
-      <section id="painel-form" class="gg-card gg-card-destaque" hidden>
-        <h2 id="form-titulo" class="gg-card-titulo">Novo serviço</h2>
-        <form id="form" class="gg-form" novalidate>
-          <div class="gg-campo" data-campo="nome">
-            <label for="f-nome">Nome</label>
-            <input id="f-nome" name="nome" maxlength="120" autocomplete="off" />
-            <small></small>
-          </div>
-          <div class="gg-campo" data-campo="categoria">
-            <label for="f-categoria">Categoria</label>
-            <input id="f-categoria" name="categoria" list="lista-categorias" autocomplete="off" />
-            <datalist id="lista-categorias"></datalist>
-            <small></small>
-          </div>
-          <div class="gg-campo" data-campo="tempoEstimadoMin">
-            <label for="f-tempo">Tempo estimado (min)</label>
-            <input id="f-tempo" name="tempoEstimadoMin" type="number" min="1" step="1" inputmode="numeric" />
-            <small></small>
-          </div>
-          <div class="gg-campo" data-campo="valor">
-            <label for="f-valor">Valor (R$)</label>
-            <input id="f-valor" name="valor" type="number" min="0" step="0.01" inputmode="decimal" />
-            <small></small>
-          </div>
-          <div class="gg-campo gg-largo" data-campo="descricao">
-            <label for="f-descricao">Descrição</label>
-            <textarea id="f-descricao" name="descricao" rows="3" maxlength="500"></textarea>
-            <small></small>
-          </div>
-          <div class="gg-acoes">
-            <button type="button" id="btn-cancelar" class="gg-btn gg-btn-secundario">Cancelar</button>
-            <button type="submit" id="btn-salvar" class="gg-btn gg-btn-primario">Salvar</button>
-          </div>
-        </form>
-      </section>
-
-      <!-- GG2-11: catálogo em cards por categoria -->
-      <div class="gg-barra">
-        <input id="busca" class="gg-input sv-busca" type="search" placeholder="Buscar serviço" aria-label="Buscar serviço" />
-        <select id="filtro-categoria" class="gg-input sv-filtro" aria-label="Categoria">
-          <option value="">Todas as categorias</option>
-        </select>
+      <!-- GG2-11: busca, filtro por categoria e catálogo em cards -->
+      <div class="sv-filtros">
+        <div class="sv-busca">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input id="busca" class="gg-input" type="search" placeholder="Buscar por nome, descrição ou categoria"
+                 aria-label="Buscar serviço" autocomplete="off" />
+        </div>
         <label class="sv-check"><input id="todos" type="checkbox" /> Mostrar inativos</label>
-        <span class="gg-espaco"></span>
-        <button id="btn-novo" class="gg-btn gg-btn-primario" hidden>Novo serviço</button>
       </div>
 
-      <p id="resumo" class="gg-texto-suave"></p>
-      <div id="catalogo" class="gg-carregando">carregando...</div>
+      <nav id="categorias" class="sv-chips" aria-label="Filtrar por categoria"></nav>
+
+      <p id="resumo" class="sv-resumo" role="status" aria-live="polite"></p>
+      <div id="catalogo" aria-busy="true"></div>
+
+      <!-- GG2-12: cadastro e edição num painel lateral (o catálogo continua visível atrás) -->
+      <dialog id="painel" class="sv-painel" aria-labelledby="painel-titulo">
+        <form id="form" novalidate>
+          <header class="sv-painel-topo">
+            <h2 id="painel-titulo" class="gg-card-titulo">Novo serviço</h2>
+            <button type="button" id="btn-fechar" class="sv-icone-btn" aria-label="Fechar">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </header>
+
+          <div class="sv-painel-corpo">
+            <div id="form-erro"></div>
+            <p id="form-inativo" class="gg-alerta" hidden>Este serviço está inativo: não aparece no catálogo nem na busca do orçamento.</p>
+
+            <div class="gg-form">
+              <div class="gg-campo gg-largo" data-campo="nome">
+                <label for="f-nome">Nome do serviço</label>
+                <input id="f-nome" name="nome" maxlength="120" autocomplete="off" />
+                <small></small>
+              </div>
+              <div class="gg-campo gg-largo" data-campo="categoria">
+                <label for="f-categoria">Categoria</label>
+                <input id="f-categoria" name="categoria" list="lista-categorias" maxlength="60" autocomplete="off" />
+                <datalist id="lista-categorias"></datalist>
+                <small data-ajuda="Escolha uma da lista ou digite uma nova."></small>
+              </div>
+              <div class="gg-campo" data-campo="tempoEstimadoMin">
+                <label for="f-tempo">Tempo estimado (min)</label>
+                <input id="f-tempo" name="tempoEstimadoMin" type="number" min="1" step="1" inputmode="numeric" />
+                <small></small>
+              </div>
+              <div class="gg-campo" data-campo="valor">
+                <label for="f-valor">Valor</label>
+                <div class="sv-prefixo">
+                  <span aria-hidden="true">R$</span>
+                  <input id="f-valor" name="valor" inputmode="decimal" placeholder="0,00" autocomplete="off" />
+                </div>
+                <small></small>
+              </div>
+              <div class="gg-campo gg-largo" data-campo="descricao">
+                <label for="f-descricao">Descrição <span class="sv-opcional">(opcional)</span></label>
+                <textarea id="f-descricao" name="descricao" rows="4" maxlength="500"></textarea>
+                <small data-ajuda="O que está incluído no serviço."></small>
+              </div>
+            </div>
+          </div>
+
+          <footer class="sv-painel-rodape">
+            <div id="rodape-normal" class="sv-rodape-linha">
+              <button type="button" id="btn-desativar" class="sv-link-perigo" hidden>Desativar serviço</button>
+              <span class="gg-espaco"></span>
+              <button type="button" id="btn-cancelar" class="gg-btn gg-btn-secundario">Cancelar</button>
+              <button type="submit" id="btn-salvar" class="gg-btn gg-btn-primario">Salvar serviço</button>
+            </div>
+            <div id="rodape-desativar" class="sv-rodape-confirma" hidden>
+              <p><strong>Desativar este serviço?</strong> Ele sai do catálogo e da busca do orçamento. Orçamentos já feitos não mudam.</p>
+              <div class="sv-rodape-linha">
+                <span class="gg-espaco"></span>
+                <button type="button" id="btn-manter" class="gg-btn gg-btn-secundario">Manter ativo</button>
+                <button type="button" id="btn-confirmar-desativar" class="gg-btn gg-btn-perigo">Desativar serviço</button>
+              </div>
+            </div>
+            <div id="rodape-descartar" class="sv-rodape-confirma" hidden>
+              <p><strong>Descartar as alterações?</strong> O que você digitou não foi salvo.</p>
+              <div class="sv-rodape-linha">
+                <span class="gg-espaco"></span>
+                <button type="button" id="btn-continuar" class="gg-btn gg-btn-secundario">Continuar editando</button>
+                <button type="button" id="btn-descartar" class="gg-btn gg-btn-perigo">Descartar</button>
+              </div>
+            </div>
+          </footer>
+        </form>
+      </dialog>
+
+      <div id="toasts" class="sv-toasts" role="status" aria-live="polite"></div>
     </gow-garage-shell>
     <script type="module" src="./src/main.js"></script>
   </body>
