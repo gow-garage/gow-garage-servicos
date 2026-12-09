@@ -1,1 +1,21 @@
 /* CSS do módulo (o visual base vem da gow-garage-ui: classes gg-*) */
+
+/* O atributo hidden precisa vencer o display das classes da lib (ex.: .gg-btn é inline-flex) */
+[hidden] { display: none !important; }
+
+.sv-busca { flex: 1 1 240px; max-width: 360px; }
+.sv-filtro { flex: 0 1 240px; width: auto; }
+.sv-check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
+
+#painel-form { margin-bottom: 24px; }
+#aviso:not(:empty) { margin-bottom: 16px; }
+
+.sv-categoria + .sv-categoria { margin-top: 28px; }
+.sv-card { display: flex; flex-direction: column; gap: 10px; }
+.sv-card .gg-card-titulo { margin: 0; }
+.sv-card .gg-badge { align-self: flex-start; }
+.sv-descricao { margin: 0; font-size: 14px; flex: 1; }
+.sv-rodape { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.sv-valor { font-family: var(--gg-fonte-titulo); font-size: 22px; color: var(--gg-preto); }
+.sv-card .gg-acoes { justify-content: flex-start; }
+.sv-inativo { opacity: .65; }
